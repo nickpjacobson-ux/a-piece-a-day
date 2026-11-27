@@ -15,6 +15,11 @@ Copy an entry in `entries.js`, change every field, and push. The fields are desc
 
 After changing `entries.js`, `app.js` or `styles.css`, bump the `?v=` number on that file in `index.html` so the iPad picks up the new version.
 
+## The score
+
+- `score` on an entry adds a "Follow the score" button that swaps in a second video with the notation on screen. These are fan-made videos, so check them more often than the main ones.
+- `page` shows a picture of a few bars or a manuscript page under the story. Put the image in `scores/` and use only public-domain sources.
+
 ## Voice notes
 
 Put an audio file in `notes/` and add it to an entry:

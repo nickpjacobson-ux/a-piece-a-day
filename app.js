@@ -11,6 +11,8 @@
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>',
     heartFull: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>',
     days: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    players: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l5-2.8z" fill="currentColor"/></svg>',
+    score: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 11h18M3 15h18M3 19h18"/><ellipse cx="9" cy="16.5" rx="2.6" ry="1.9" fill="currentColor" stroke="none"/><path d="M11.4 16.5V5.5"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>'
   };
 
@@ -41,6 +43,14 @@
     if (i === -1) favs.push(date); else favs.splice(i, 1);
     saveFavs();
   }
+
+  /* ---------- players or score: remember which she chose last ---------- */
+  var VIEW_KEY = "piece-a-day.view";
+  function wantsScore() {
+    try { var v = localStorage.getItem(VIEW_KEY); if (v) return v === "score"; } catch (e) {}
+    return data.startWith === "score";
+  }
+  function rememberScore(on) { try { localStorage.setItem(VIEW_KEY, on ? "score" : "players"); } catch (e) {} }
 
   /* ---------- which day ---------- */
   var today = realToday();
@@ -117,14 +127,45 @@
       ]));
     }
 
-    var frame = el("iframe", {
-      src: "https://www.youtube.com/embed/" + encodeURIComponent(entry.youtube) + "?rel=0&playsinline=1" + (entry.start ? "&start=" + entry.start : ""),
-      title: entry.title + ", " + entry.composer,
-      allow: "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen",
-      allowfullscreen: "",
-      referrerpolicy: "strict-origin-when-cross-origin",
-      loading: "eager"
-    });
+    /* Two ways to hear it: the players on stage, or a video that shows the score as it plays */
+    var hasScore = !!(entry.score && entry.score.youtube);
+    var mode = hasScore && wantsScore() ? "score" : "players";
+    var playerBox = el("div", { class: "player" });
+    var performersLine = el("p", { class: "meta" });
+    var lengthLine = el("p", { class: "meta" });
+    var playersBtn, scoreBtn;
+
+    function paintPlayer() {
+      var src = mode === "score" ? entry.score : entry;
+      playerBox.textContent = "";
+      playerBox.appendChild(el("iframe", {
+        src: "https://www.youtube.com/embed/" + encodeURIComponent(src.youtube) + "?rel=0&playsinline=1" + (src.start ? "&start=" + src.start : ""),
+        title: entry.title + ", " + entry.composer + (mode === "score" ? ", with the score" : ""),
+        allow: "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen",
+        allowfullscreen: "",
+        referrerpolicy: "strict-origin-when-cross-origin",
+        loading: "eager"
+      }));
+      performersLine.textContent = mode === "score" ? (entry.score.performers || "A different recording, with the score on screen.") : entry.performers;
+      lengthLine.textContent = mode === "score" ? (entry.score.length || "") : entry.length;
+      if (hasScore) {
+        playersBtn.className = "btn seg" + (mode === "players" ? " solid" : "");
+        scoreBtn.className = "btn seg" + (mode === "score" ? " solid" : "");
+        playersBtn.setAttribute("aria-pressed", mode === "players" ? "true" : "false");
+        scoreBtn.setAttribute("aria-pressed", mode === "score" ? "true" : "false");
+      }
+    }
+    function choose(m) {
+      if (m === mode) return;
+      mode = m;
+      rememberScore(m === "score");
+      paintPlayer();
+    }
+    if (hasScore) {
+      playersBtn = button("Watch the players", ICON.players, "seg", function () { choose("players"); });
+      scoreBtn = button("Follow the score", ICON.score, "seg", function () { choose("score"); });
+    }
+    paintPlayer();
 
     var favBtn = button("", "", "", function () {
       toggleFav(entry.date);
@@ -150,6 +191,12 @@
         el("p", { text: entry.listenFor })
       ]));
     }
+    if (entry.page && /^scores\/[\w.-]+$/.test(entry.page.src || "")) {
+      story.appendChild(el("figure", { class: "page" }, [
+        el("img", { src: entry.page.src, alt: entry.page.alt || "", loading: "lazy" }),
+        el("figcaption", { text: entry.page.caption || "" })
+      ]));
+    }
     if (entry.note && (entry.note.text || entry.note.audio)) {
       var note = el("div", { class: "note" }, [
         el("h3", { text: "A note from " + (entry.note.from || data.from || "the family") })
@@ -161,12 +208,13 @@
 
     app.appendChild(el("div", { class: "day-grid" }, [
       el("section", { class: "music", "aria-label": "The music" }, [
-        el("div", { class: "player" }, [frame]),
+        playerBox,
+        hasScore ? el("div", { class: "switch", role: "group", "aria-label": "How to watch" }, [playersBtn, scoreBtn]) : null,
         el("div", { class: "piece" }, [
           el("h1", { text: entry.title }),
           el("p", { class: "composer", text: entry.composer }),
-          el("p", { class: "meta", text: entry.performers }),
-          el("p", { class: "meta", text: entry.length })
+          performersLine,
+          lengthLine
         ]),
         el("div", { class: "actions" }, [favBtn])
       ]),
