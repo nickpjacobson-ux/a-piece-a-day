@@ -426,7 +426,7 @@
 
     performersLine.textContent = theater ? (entry.score.performers || "A different recording, with the score on screen.") : entry.performers;
     lengthLine.textContent = theater ? (entry.score.length || "") : entry.length;
-    if (data.adNote !== false) info.appendChild(el("p", { class: "meta ad", text: "YouTube may show an advertisement first. The music starts right after it." }));
+    if (data.adNote !== false) info.appendChild(el("p", { class: "meta ad", text: "YouTube may play an advertisement first. When “Skip” appears in the corner of the video, tap it to go straight to the music." }));
 
     var sw = null;
     if (hasScore) {
