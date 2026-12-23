@@ -14,14 +14,26 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preload" href="fonts/literata-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2">
+<script>
+/* Ask for today's copy of each file, so new pieces and fixes arrive without anyone touching the iPad. */
+(function () {
+  var d = new Date();
+  window.__stamp = "" + d.getFullYear() + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1) + (d.getDate() < 10 ? "0" : "") + d.getDate() + "-5";
+  document.write('<link rel="stylesheet" href="styles.css?d=' + window.__stamp + '">');
+})();
+</script>
+<noscript><link rel="stylesheet" href="styles.css"></noscript>
 </head>
 <body>
 <div id="preview" hidden></div>
+<div id="net" role="status" hidden></div>
 <main id="app" tabindex="-1"></main>
 <noscript><p style="padding:2rem;font-size:1.4rem">This page needs JavaScript turned on in Settings, under Safari.</p></noscript>
-<script src="entries.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script>
+document.write('<script src="entries.js?d=' + window.__stamp + '"><\/script><script src="app.js?d=' + window.__stamp + '"><\/script>');
+</script>
 </body>
 </html>
