@@ -21,7 +21,7 @@
 /* Ask for today's copy of each file, so new pieces and fixes arrive without anyone touching the iPad. */
 (function () {
   var d = new Date();
-  window.__stamp = "" + d.getFullYear() + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1) + (d.getDate() < 10 ? "0" : "") + d.getDate() + "-5";
+  window.__stamp = "" + d.getFullYear() + (d.getMonth() + 1 < 10 ? "0" : "") + (d.getMonth() + 1) + (d.getDate() < 10 ? "0" : "") + d.getDate() + "-6";
   document.write('<link rel="stylesheet" href="styles.css?d=' + window.__stamp + '">');
 })();
 </script>
@@ -33,7 +33,7 @@
 <main id="app" tabindex="-1"></main>
 <noscript><p style="padding:2rem;font-size:1.4rem">This page needs JavaScript turned on in Settings, under Safari.</p></noscript>
 <script>
-document.write('<script src="entries.js?d=' + window.__stamp + '"><\/script><script src="app.js?d=' + window.__stamp + '"><\/script>');
+document.write('<script src="entries.js?d=' + window.__stamp + '"><\/script><script src="library.js?d=' + window.__stamp + '"><\/script><script src="app.js?d=' + window.__stamp + '"><\/script>');
 </script>
 </body>
 </html>

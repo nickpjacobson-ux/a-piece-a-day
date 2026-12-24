@@ -4,30 +4,40 @@ A page-a-day site: one piece of music each day, with the story behind it.
 
 ## How it works
 
-- `entries.js` holds every day's piece. The page shows the entry whose date is today.
-- Before the first entry's date, the page opens in preview: every day is unlocked and a dark strip at the top lets you step through them.
-- `?preview` unlocks every day after launch. `?date=2026-12-28` pretends it is that day.
+Nothing has to be added or looked after. Every day from December 25, 2026 has a piece, for as long as the page is used. The page works it out from three lists:
+
+1. **Dated days** (`entries` in `entries.js`): Christmas week and January 6. Each comes back on the same date every year.
+2. **Concerts** (`concerts` in `entries.js`): filmed performances from YouTube. One is shown each Sunday, in order, and when the list ends it starts again.
+3. **The library** (`library.js`): Bach recordings that live on this site, each with its score. One is shown on every other day, in order, and when the list ends it starts again. These days have no advertisements and cannot be taken down.
+
+Other things worth knowing:
+
+- Before the first day, the page opens in preview: every day is unlocked and a dark strip at the top lets you step through them.
+- `?preview` unlocks every day after launch. `?date=2027-03-01` pretends it is that day.
+- When a piece comes round again, a line under the headline says when she first heard it.
 - Favorites, the players-or-score choice and the text size are saved on the device itself.
-- The page loads itself again when the day changes, so new entries and fixes reach the iPad without anyone touching it.
+- The page loads itself again when the day changes, so any change you push reaches the iPad without anyone touching it.
 - A copy of the page is kept on the device (`sw.js`), so it still opens with no internet. The music itself always needs a connection.
-
-## Adding days
-
-Copy an entry in `entries.js`, change every field, and push. The fields are described at the top of that file. Each entry lists the sources its facts were checked against; these show only in preview.
-
-There is nothing to bump after a change. The page asks for a fresh copy of each file once a day.
-
-## Three kinds of day
-
-- **Video.** `youtube` is the performance. Add `score` for a second video with the notation on screen; the "Follow the score" button then shows it at the full width of the page. `start` and `end` (in seconds) play one movement of a longer video.
-- **Our own recording.** `audio` plus `pages` plays a file from `audio/` with no advertisement and shows the score from `scores/` underneath. Use only public-domain or CC0 recordings and editions. The two here are Kimiko Ishizaka's Open Well-Tempered Clavier and Open Goldberg Variations, both CC0, from the Internet Archive.
-- **A picture with the story.** `page` shows one image (a manuscript, a few bars) under the story.
 
 ## If a video is taken down
 
-The page notices and shows "This recording can't be played right now," with a button for the other view. Give an entry a `backup` video id and it switches to that by itself first. `?breakvideo` pretends the video is gone, for testing.
+The page notices and fixes the day by itself:
 
-The score videos are fan-made and are the likeliest to disappear, so check them from time to time.
+- If the film of the players is gone, it shows the score video for the same piece, and the other way round.
+- If both are gone, the day gets a piece from the library, with a line saying the concert film can't be shown.
+
+Give an entry a `backup` video id and that is tried first. For testing, `?breakvideo=players` pretends the film is gone and `?breakvideo` pretends both are.
+
+## Adding more, if you ever want to
+
+None of this is needed. The fields are described at the top of `entries.js` and `library.js`.
+
+- **Another concert:** add an entry to `concerts`. It joins the Sunday rotation.
+- **Another dated day:** add an entry with a `date` to `entries`.
+- **A letter on a date every year** (a birthday): add `{ on: "MM-DD", heading, text, sign }` to `notes`.
+- **Another library piece:** put `audio/<id>.mp3` and `scores/<id>-1.png`, `-2.png`… in place and add the piece to `library.js`. Use only public-domain or CC0 recordings and editions. The ones here are Kimiko Ishizaka's Open Well-Tempered Clavier and Open Goldberg Variations, from the Internet Archive.
+
+There is nothing to bump after a change. The page asks for a fresh copy of each file once a day.
 
 ## Notes from the family
 

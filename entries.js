@@ -1,16 +1,26 @@
 /*
-  One entry per day. To add days, copy an entry and change every field.
+  What she sees each day is worked out from three lists, with nothing to keep up:
 
-  date        YYYY-MM-DD, the day she sees it
-  kicker      one short line saying why this piece today
+  1. entries   Days tied to the calendar (Christmas week, January 6). Each one
+               comes back on the same date every year.
+  2. concerts  Filmed performances from YouTube. One is shown each Sunday, in
+               this order, and when the list ends it starts again.
+  3. the library (library.js)  Bach recordings that live on this site, with the
+               score. One is shown on every other day, in order, for ever.
+
+  If a YouTube video is ever taken down, the page notices and plays the next
+  best thing by itself: the other video for that piece, or a library piece.
+
+  Fields of an entry or a concert:
+  date        entries only: YYYY-MM-DD, the first day she sees it
+  kicker      one short line saying why this piece
   title       the piece
   composer    who wrote it
   performers  who is playing in the video
   length      plain words about how long it runs
   youtube     the video id (the part after "v=" in a YouTube link)
   start, end  optional: seconds into the video to start and stop at
-  backup      optional: a second video id, used by itself if the first one
-              has been taken down
+  backup      optional: a second video id, tried first if the video is gone
   headline    title of the story
   story       paragraphs, one string each
   listenFor   one thing to listen for
@@ -20,22 +30,27 @@
               { src, alt, caption } where src is a file in /scores
   note        optional: { from, text, audio } where audio is a file in /notes.
               Add lead: true to show it as a letter at the top of the day,
-              with heading and sign for its first and last lines.
-
-  A day with no video uses these in place of youtube and score:
-  audio       { src, performers, length } where src is a file in /audio
-  pages       the score, one picture per page: [{ src, alt }], files in /scores
-  pagesCaption  one line under the score
+              with heading and sign for its first and last lines. A note is
+              shown only on the entry's own date, not when the day comes
+              round again a year later.
   sources     where the facts were checked (shown only in preview)
+  A concert can also be { again: "2026-12-27" }: show that entry's piece again.
+
+  notes       letters shown at the top of a date every year, whatever the piece:
+              { on: "MM-DD", heading, text, sign }
 */
 window.PIECES = {
   from: "Nick",
-  /* Which view opens first on days that have both: "players" or "score".
+  /* The first day. */
+  start: "2026-12-25",
+  /* Which view opens first on video days that have both: "players" or "score".
      After she taps one, the iPad remembers her choice. */
   startWith: "players",
-  /* YouTube usually plays an advertisement before the music. This adds a
-     line under the video that says so. Set to false to remove the line. */
+  /* Adds a line under YouTube videos saying an advertisement may play first. */
   adNote: true,
+  notes: [
+    { on: "06-10", heading: "Happy birthday, Grandma", sign: "Love, Nick" }
+  ],
   entries: [
     {
       date: "2026-12-25",
@@ -240,35 +255,32 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-02",
-      kicker: "No video today, just the music and the page",
-      title: "Prelude in C major, from The Well-Tempered Clavier",
+      date: "2027-01-06",
+      kicker: "On this day in 1735",
+      title: "Christmas Oratorio, Part VI",
       composer: "Johann Sebastian Bach",
-      headline: "Thirty-five bars of broken chords",
-      audio: {
-        src: "audio/bach-wtc1-prelude-1-ishizaka.mp3",
-        performers: "Kimiko Ishizaka, piano. She gave this recording to the public domain in 2015.",
-        length: "Under three minutes."
+      performers: "Netherlands Bach Society",
+      length: "23 minutes.",
+      youtube: "pMIZXChlK2g",
+      score: {
+        youtube: "JiwoNYFWszo",
+        performers: "A different recording. The score scrolls past as it plays, with the words in English underneath.",
+        length: "25 minutes."
       },
-      pages: [
-        { src: "scores/bach-wtc1-prelude-1-p1.png", alt: "Bars 1 to 12 of the prelude." },
-        { src: "scores/bach-wtc1-prelude-1-p2.png", alt: "Bars 13 to 23 of the prelude." },
-        { src: "scores/bach-wtc1-prelude-1-p3.png", alt: "Bars 24 to 35 of the prelude." }
-      ],
-      pagesCaption: "The whole prelude, from the Open Well-Tempered Clavier edition.",
+      headline: "The sixth and last part",
       story: [
-        "Bach dated this collection 1722 and called it The Well-Tempered Clavier. On the title page he wrote that it was “for the profit and use of musical youth desirous of learning, and especially for the pastime of those already skilled in this study.” It holds a prelude and a fugue in each of the 24 keys, and it starts here, in C major.",
-        "The prelude is 35 bars long and almost all of it is one idea: a chord, spread out one note at a time. An earlier version is in the little keyboard book Bach kept for his son Wilhelm Friedemann. Much later, Charles Gounod wrote a melody to go over the top of it, which became his “Ave Maria.”"
+        "On Christmas Day you heard the first part of Bach’s Christmas Oratorio. This is the last. Bach led it for the first time in Leipzig on January 6, 1735, the feast of Epiphany. It tells of the wise men from the East, King Herod, and the journey to the child.",
+        "The trumpets and drums from Christmas morning are back. So is one hymn tune. It was the first chorale in Part I, and Bach brings it back for the very last number of the whole oratorio, this time with the first trumpet blazing around the choir. It is the same tune he used in the St. Matthew Passion, where it is “O Sacred Head, Now Wounded.”"
       ],
-      listenFor: "Nearly every bar has the same shape: one pattern of eight notes, played twice. Follow the lowest note of each bar down the page and you can watch the harmony move.",
+      listenFor: "The final chorale, in the last few minutes. The choir sings the hymn one line at a time while the trumpet races above it.",
       sources: [
-        "https://en.wikipedia.org/wiki/The_Well-Tempered_Clavier",
-        "https://en.wikipedia.org/wiki/Prelude_and_Fugue_in_C_major,_BWV_846",
-        "https://archive.org/details/bach-well-tempered-clavier-book-1"
+        "https://en.wikipedia.org/wiki/Herr,_wenn_die_stolzen_Feinde_schnauben,_BWV_248_VI",
+        "https://en.wikipedia.org/wiki/Christmas_Oratorio"
       ]
-    },
+    }
+  ],
+  concerts: [
     {
-      date: "2027-01-03",
       kicker: "Natural history",
       title: "Piano Concerto No. 17 in G major: finale",
       composer: "Wolfgang Amadeus Mozart",
@@ -293,7 +305,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-04",
       kicker: "For the bassoon",
       title: "In the Hall of the Mountain King",
       composer: "Edvard Grieg",
@@ -316,7 +327,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-05",
       kicker: "For the harp",
       title: "Sacred Dance and Secular Dance",
       composer: "Claude Debussy",
@@ -331,7 +341,7 @@ window.PIECES = {
       headline: "A harp with no pedals",
       story: [
         "In 1904 Gustave Lyon, director of the Paris instrument maker Pleyel, had an invention to sell: a “chromatic” harp with no pedals. It had a second set of strings slanting across the first, so that a harpist could play any note with either hand. He asked Debussy for a piece to show it off.",
-        "Debussy wrote these two dances, and they were first played in Paris on November 6, 1904. Today they are nearly always played on the ordinary pedal harp. The rival harp maker, Érard, was not going to let Pleyel have the last word. Its answer is coming on Thursday."
+        "Debussy wrote these two dances, and they were first played in Paris on November 6, 1904. Today they are nearly always played on the ordinary pedal harp. The rival harp maker, Érard, was not going to let Pleyel have the last word. Its answer is coming soon."
       ],
       listenFor: "The first dance is slow and grave, the harp laying down plain chords like an old hymn. The second turns into a gentle waltz.",
       sources: [
@@ -340,35 +350,10 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-06",
-      kicker: "On this day in 1735",
-      title: "Christmas Oratorio, Part VI",
-      composer: "Johann Sebastian Bach",
-      performers: "Netherlands Bach Society",
-      length: "23 minutes.",
-      youtube: "pMIZXChlK2g",
-      score: {
-        youtube: "JiwoNYFWszo",
-        performers: "A different recording. The score scrolls past as it plays, with the words in English underneath.",
-        length: "25 minutes."
-      },
-      headline: "The sixth and last part",
-      story: [
-        "On Christmas Day you heard the first part of Bach’s Christmas Oratorio. This is the last. Bach led it for the first time in Leipzig on January 6, 1735, the feast of Epiphany. It tells of the wise men from the East, King Herod, and the journey to the child.",
-        "The trumpets and drums from Christmas morning are back. So is one hymn tune. It was the first chorale in Part I, and Bach brings it back for the very last number of the whole oratorio, this time with the first trumpet blazing around the choir. It is the same tune he used in the St. Matthew Passion, where it is “O Sacred Head, Now Wounded.”"
-      ],
-      listenFor: "The final chorale, in the last few minutes. The choir sings the hymn one line at a time while the trumpet races above it.",
-      sources: [
-        "https://en.wikipedia.org/wiki/Herr,_wenn_die_stolzen_Feinde_schnauben,_BWV_248_VI",
-        "https://en.wikipedia.org/wiki/Christmas_Oratorio"
-      ]
-    },
-    {
-      date: "2027-01-07",
       kicker: "For the harp",
       title: "Introduction and Allegro",
       composer: "Maurice Ravel",
-      performers: "Birgitte Volan Håvik, harp, with players from the Oslo Philharmonic. She is the harpist you heard on Tuesday.",
+      performers: "Birgitte Volan Håvik, harp, with players from the Oslo Philharmonic. She is the harpist who played Debussy’s dances.",
       length: "10 minutes.",
       youtube: "rv5vXFaKkIg",
       score: {
@@ -378,7 +363,7 @@ window.PIECES = {
       },
       headline: "Érard answers back",
       story: [
-        "On Tuesday you heard the dances Debussy wrote to show off Pleyel’s new harp. The rival firm, Érard, made pedal harps, and in 1905 it answered by asking Maurice Ravel for a piece to show what its own instrument could do.",
+        "Not long ago you heard the dances Debussy wrote to show off Pleyel’s new harp. The rival firm, Érard, made pedal harps, and in 1905 it answered by asking Maurice Ravel for a piece to show what its own instrument could do.",
         "Ravel usually worked slowly. This time he was about to leave on a boating holiday with friends, so he hurried. “A week of frantic work and 3 sleepless nights enabled me to finish it, for better or worse,” he wrote. It is for seven players: harp, flute, clarinet and string quartet, with the harp plainly in charge."
       ],
       listenFor: "Late in the piece the other six fall silent and the harp plays a long solo on its own.",
@@ -387,7 +372,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-08",
       kicker: "Natural history",
       title: "“Pastoral” Symphony: Scene by the brook",
       composer: "Ludwig van Beethoven",
@@ -412,7 +396,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-09",
       kicker: "From the history books",
       title: "Brandenburg Concerto No. 1",
       composer: "Johann Sebastian Bach",
@@ -435,7 +418,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-10",
       kicker: "For the bassoon",
       title: "Bassoon Concerto in B-flat major",
       composer: "Wolfgang Amadeus Mozart",
@@ -458,7 +440,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-11",
       kicker: "Natural history",
       title: "The Lark Ascending",
       composer: "Ralph Vaughan Williams",
@@ -481,38 +462,10 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-12",
-      kicker: "No video today, just the music and the page",
-      title: "Aria, from the Goldberg Variations",
-      composer: "Johann Sebastian Bach",
-      headline: "Music for a count who couldn’t sleep",
-      audio: {
-        src: "audio/bach-goldberg-aria-ishizaka.mp3",
-        performers: "Kimiko Ishizaka, piano. She gave this recording to the public domain in 2012.",
-        length: "5 minutes."
-      },
-      pages: [
-        { src: "scores/bach-goldberg-aria-p1.png", alt: "Bars 1 to 16 of the Aria." },
-        { src: "scores/bach-goldberg-aria-p2.png", alt: "Bars 17 to 32 of the Aria." }
-      ],
-      pagesCaption: "The whole Aria, from the Open Goldberg Variations edition. Each half is played twice.",
-      story: [
-        "The story comes from Bach’s first biographer, Johann Nikolaus Forkel. Count Keyserlingk, a Russian ambassador, was often ill and slept badly. A young keyboard player named Johann Gottlieb Goldberg lived in his house and played for him through the sleepless nights. The Count asked Bach for some pieces to cheer those hours, Bach wrote him a set of thirty variations, and the Count sent back a golden goblet filled with a hundred gold coins.",
-        "Historians have their doubts. Forkel was writing sixty years later, the printed music carries no dedication, and Goldberg was only 14 when it came out in 1741. The name stuck all the same. This is the Aria the whole set begins with."
-      ],
-      listenFor: "It is a slow dance in three, a sarabande, and the melody is thick with trills and turns. The thirty variations that follow do not use that melody. They are built on the bass line, the notes in the left hand.",
-      sources: [
-        "https://en.wikipedia.org/wiki/Goldberg_Variations",
-        "https://en.wikipedia.org/wiki/Open_Goldberg_Variations",
-        "https://archive.org/details/OpenGoldbergVariations"
-      ]
-    },
-    {
-      date: "2027-01-13",
       kicker: "For the harp",
       title: "Concerto for Flute and Harp",
       composer: "Wolfgang Amadeus Mozart",
-      performers: "Julia Rovinsky, harp, and Guy Eshed, flute, with Zubin Mehta conducting. She is the harpist you heard on December 27.",
+      performers: "Julia Rovinsky, harp, and Guy Eshed, flute, with Zubin Mehta conducting. She is the harpist who played Handel’s concerto in Christmas week.",
       length: "30 minutes.",
       youtube: "4oj_2Lmb23A",
       score: {
@@ -531,7 +484,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-14",
       kicker: "For the oboe",
       title: "Concerto for Oboe and Violin",
       composer: "Johann Sebastian Bach",
@@ -554,7 +506,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-15",
       kicker: "From when you were four",
       title: "The Sorcerer’s Apprentice",
       composer: "Paul Dukas",
@@ -579,7 +530,6 @@ window.PIECES = {
       ]
     },
     {
-      date: "2027-01-16",
       kicker: "Natural history",
       title: "Vltava (The Moldau)",
       composer: "Bedřich Smetana",
@@ -601,6 +551,9 @@ window.PIECES = {
         "https://en.wikipedia.org/wiki/M%C3%A1_vlast",
         "https://audienceaccess.co/bio/HNCR-109175"
       ]
-    }
+    },
+    { again: "2026-12-27" },
+    { again: "2026-12-29" },
+    { again: "2026-12-28" }
   ]
 };

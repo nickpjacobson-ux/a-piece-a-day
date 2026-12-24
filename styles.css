@@ -329,3 +329,8 @@ input[type=range]::-moz-range-thumb { width: 30px; height: 30px; border-radius: 
   .fav.nudge { animation: nudge 1.4s ease-in-out 2; }
   @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(169,120,28,0); } 50% { box-shadow: 0 0 0 8px rgba(169,120,28,.35); } }
 }
+
+/* a returning piece, the "show more" button, a stand-in notice */
+.story .again { font-family: var(--read); font-style: italic; font-size: 1.1875rem; color: var(--ink-soft); margin: -2px 0 14px; }
+.more { display: flex; justify-content: center; margin: 22px 0 8px; }
+.letter.brief h2 { margin-bottom: 4px; }

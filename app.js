@@ -2,7 +2,11 @@
   "use strict";
 
   var data = window.PIECES || { entries: [] };
-  var entries = data.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var LIB = window.LIBRARY || { sets: {}, items: [] };
+  /* Days tied to the calendar. Each comes back on the same date every year. */
+  var fixed = (data.entries || []).filter(function (e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ""); })
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var START = /^\d{4}-\d{2}-\d{2}$/.test(data.start || "") ? data.start : (fixed.length ? fixed[0].date : "2026-12-25");
   var app = document.getElementById("app");
   var previewBar = document.getElementById("preview");
   var netBar = document.getElementById("net");
@@ -40,6 +44,12 @@
   function weekday(s) { return asDate(s).toLocaleDateString("en-US", { weekday: "long" }); }
   function monthDay(s) { return asDate(s).toLocaleDateString("en-US", { month: "long", day: "numeric" }); }
   function fullDay(s) { return weekday(s) + ", " + monthDay(s); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function addDays(s, n) { var d = asDate(s); d.setDate(d.getDate() + n); return iso(d); }
+  function dayDiff(a, b) {
+    var x = asDate(a), y = asDate(b);
+    return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()) - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / 86400000);
+  }
   function clock(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     sec = Math.floor(sec);
@@ -80,23 +90,107 @@
 
   /* ---------- which day ---------- */
   var today = realToday();
-  var launched = entries.length > 0 && today >= entries[0].date;
+  var launched = today >= START;
   var preview = params.has("preview") || !launched;
 
-  function available() {
-    if (preview) return entries;
-    return entries.filter(function (e) { return e.date <= today; });
+  /* ---------- which piece belongs to which day ----------
+     Every day from the first one on has a piece, for as long as the page is used:
+     1. a dated entry, on its date and on the same date in later years;
+     2. otherwise, on the concert day of the week, the next filmed concert;
+     3. otherwise the next piece from the library.
+     Concerts and the library are endless: when a list runs out it starts again. */
+  function copyOf(o) { var c = {}; Object.keys(o).forEach(function (k) { c[k] = o[k]; }); return c; }
+  var fixedByDay = {};
+  fixed.forEach(function (e) { fixedByDay[e.date.slice(5)] = e; });
+  function fixedFor(date) { var e = fixedByDay[date.slice(5)]; return e && date >= e.date ? e : null; }
+
+  var concerts = (data.concerts || []).map(function (c) {
+    if (c && c.again) {
+      var src = fixedByDay[String(c.again).slice(5)];
+      if (!src) return null;
+      var again = copyOf(src); again.seen = src.date; delete again.date; delete again.note;
+      return again;
+    }
+    return c;
+  }).filter(function (c) { return c && c.youtube; });
+  var CONCERT_DAY = typeof data.concertDay === "number" ? data.concertDay : 0;   /* 0 is Sunday */
+
+  function lengthWords(sec) {
+    var m = Math.round(sec / 60);
+    return m <= 1 ? "About a minute." : "About " + m + " minutes.";
   }
-  function todaysEntry() {
-    var list = entries.filter(function (e) { return e.date <= today; });
-    return list.length ? list[list.length - 1] : entries[0];
+  var placeInSet = {};
+  var library = (LIB.items || []).map(function (it) {
+    var set = (LIB.sets || {})[it.set] || {};
+    placeInSet[it.set] = (placeInSet[it.set] || 0) + 1;
+    var n = (it.pages || []).length;
+    return {
+      kicker: (set.name || "From the library") + ": " + placeInSet[it.set] + " of " + (set.count || "") ,
+      title: it.title, composer: set.composer || "", headline: it.headline, intro: it.intro || "", story: it.story, listenFor: it.listenFor,
+      audio: { src: "audio/" + it.id + ".mp3", performers: set.performers || "", length: lengthWords(it.sec) },
+      pages: (it.pages || []).map(function (p, k) {
+        return { src: "scores/" + it.id + "-" + (k + 1) + ".png", w: p[0], h: p[1], alt: "Page " + (k + 1) + " of " + n + " of the score." };
+      }),
+      pagesCaption: set.caption || "", sources: set.sources || []
+    };
+  });
+
+  var walk = [];              /* walk[n] is the day n days after the first */
+  var firstLib = [], firstCon = [];
+  function dayInfo(date) {
+    var n = Math.max(0, dayDiff(START, date));
+    for (var i = walk.length; i <= n; i++) {
+      var d = addDays(START, i);
+      var lib = i ? walk[i - 1].libNext : 0, con = i ? walk[i - 1].conNext : 0;
+      var kind = fixedFor(d) ? "fixed"
+        : (concerts.length && asDate(d).getDay() === CONCERT_DAY) ? "concert"
+        : library.length ? "library"
+        : concerts.length ? "concert" : "none";
+      if (kind === "library" && lib < library.length) firstLib[lib] = d;
+      if (kind === "concert" && con < concerts.length) firstCon[con] = d;
+      walk.push({ kind: kind, lib: lib, con: con, libNext: lib + (kind === "library" ? 1 : 0), conNext: con + (kind === "concert" ? 1 : 0) });
+    }
+    return walk[n];
   }
-  function byDate(date) {
-    for (var i = 0; i < entries.length; i++) if (entries[i].date === date) return entries[i];
+  var pieceCache = {};
+  function pieceFor(date) {
+    if (date < START) date = START;
+    if (pieceCache[date]) return pieceCache[date];
+    var info = dayInfo(date), src = null, first = null;
+    if (info.kind === "fixed") { src = fixedFor(date); first = src.date; }
+    else if (info.kind === "concert") { var c = info.con % concerts.length; src = concerts[c]; first = src.seen || firstCon[c]; }
+    else if (info.kind === "library") { var l = info.lib % library.length; src = library[l]; first = firstLib[l]; }
+    else { src = fixed.length ? fixed[fixed.length - 1] : null; first = src && src.date; }
+    if (!src) return null;
+    var piece = copyOf(src);
+    piece.date = date;
+    piece.kind = info.kind;
+    piece.first = first && first < date ? first : null;        /* the day she first had this piece, if this is a return */
+    if (src.date !== date) delete piece.note;                   /* letters belong to their own day */
+    return (pieceCache[date] = piece);
+  }
+  /* If neither video for a day can be played, the day gets a library piece she is not about to hear anyway. */
+  function standIn(date) {
+    if (!library.length) return null;
+    var info = dayInfo(date);
+    var piece = copyOf(library[(info.lib + Math.floor(library.length / 2)) % library.length]);
+    piece.date = date; piece.kind = "standin"; piece.first = null;
+    return piece;
+  }
+  var dead = {};              /* videos found to be gone, by day: { players: true, score: true } */
+  function todaysDate() { return today < START ? START : today; }
+  function lastListed() {
+    if (!preview) return todaysDate();
+    var ahead = addDays(START, 120);
+    return today > ahead ? today : ahead;
+  }
+  function dayNote(date) {
+    var list = data.notes || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].on === date.slice(5)) return list[i];
     return null;
   }
 
-  var state = { view: "day", date: null, mode: null };
+  var state = { view: "day", date: null, mode: null, rows: 30 };
   var playing = false;          /* is music sounding right now? */
   var stopCurrent = null;       /* stops whatever is playing before the page changes */
 
@@ -123,6 +217,7 @@
     state.view = view;
     state.date = date || null;
     state.mode = null;
+    state.rows = 30;
     render();
     window.scrollTo(0, 0);
   }
@@ -157,8 +252,9 @@
   function videoBox(opts) {
     var box = el("div", { class: "player" });
     var current = opts.video;
-    /* For testing only: ?breakvideo pretends the first video has been taken down */
-    if (params.has("breakvideo")) current = { id: "aaaaaaaaaaa" };
+    /* For testing only: ?breakvideo pretends the videos have been taken down,
+       and ?breakvideo=players only the film of the players */
+    if (params.has("breakvideo") && (params.get("breakvideo") !== "players" || opts.kind === "players")) current = { id: "aaaaaaaaaaa" };
     var usedBackup = false;
     var player = null;
 
@@ -272,10 +368,16 @@
 
   /* ---------- the day ---------- */
   function renderDay() {
-    var current = todaysEntry();
-    var entry = state.date ? byDate(state.date) : current;
+    var entry = pieceFor(state.date || todaysDate());
     if (!entry) { app.appendChild(el("p", { class: "empty", text: "The first piece arrives soon." })); return; }
-    var isToday = entry === current;
+    var isToday = entry.date === todaysDate();
+    /* A video day whose videos are both gone becomes a library day, by itself */
+    var lost = dead[entry.date] || (dead[entry.date] = {});
+    var replaced = false;
+    if (entry.youtube && lost.players && (lost.score || !(entry.score && entry.score.youtube))) {
+      var sub = standIn(entry.date);
+      if (sub) { entry = sub; replaced = true; }
+    }
 
     app.appendChild(el("header", { class: "top" }, [
       el("div", { class: "date" }, [
@@ -293,17 +395,20 @@
         el("span", { text: "This is the piece from " + fullDay(entry.date) + "." }),
         button("Back to today", ICON.back, "solid", function () { show("day"); })
       ]));
-    } else if (!preview && entry.date !== today) {
-      app.appendChild(el("div", { class: "away" }, [
-        el("span", { text: "The next piece is on its way. Here is the most recent one." })
+    }
+    if (replaced) {
+      app.appendChild(el("div", { class: "away soft" }, [
+        el("span", { text: "The concert film for this day can’t be shown, so here is some Bach in its place." })
       ]));
     }
 
-    /* A letter at the top of the day, for the first morning */
+    /* A letter at the top of the day: the first morning, or a date in the notes list */
     var note = entry.note && (entry.note.text || entry.note.audio) ? entry.note : null;
+    var yearly = dayNote(entry.date);
+    if (yearly && !(note && note.lead)) { note = copyOf(yearly); note.lead = true; }
     var letter = null;
     if (note && note.lead) {
-      letter = el("section", { class: "letter" }, [
+      letter = el("section", { class: "letter" + (note.text || note.audio ? "" : " brief") }, [
         el("h2", { text: note.heading || ("A note from " + (note.from || data.from || "the family")) })
       ]);
       String(note.text || "").split(/\n+/).forEach(function (para) { if (para.trim()) letter.appendChild(el("p", { text: para.trim() })); });
@@ -325,9 +430,13 @@
 
     /* The story */
     var story = el("section", { class: "story" }, [
-      el("p", { class: "kicker", text: entry.kicker }),
+      el("p", { class: "kicker", text: replaced ? "In place of the concert" : entry.kicker }),
       el("h2", { text: entry.headline })
     ]);
+    if (entry.first) {
+      story.appendChild(el("p", { class: "again", text: "You first heard this on " + fullDay(entry.first) + ", " + entry.first.slice(0, 4) + "." }));
+    }
+    if (entry.intro && !entry.first) story.appendChild(el("p", { text: entry.intro }));
     (entry.story || []).forEach(function (p) { story.appendChild(el("p", { text: p })); });
     if (entry.listenFor) {
       story.appendChild(el("div", { class: "listen" }, [
@@ -374,7 +483,9 @@
           el("div", { class: "sheet-bar" }, [el("h2", { text: "The score" }), transport(a, true)])
         ]);
         pages.forEach(function (p, i) {
-          sheet.appendChild(el("img", { class: "sheet-page", src: p.src, alt: p.alt || ("Page " + (i + 1) + " of the score"), loading: i ? "lazy" : "eager" }));
+          var pic = el("img", { class: "sheet-page", src: p.src, alt: p.alt || ("Page " + (i + 1) + " of the score"), loading: i ? "lazy" : "eager" });
+          if (p.w && p.h) { pic.setAttribute("width", p.w); pic.setAttribute("height", p.h); }
+          sheet.appendChild(pic);
         });
         if (entry.pagesCaption) sheet.appendChild(el("p", { class: "sheet-caption", text: entry.pagesCaption }));
       }
@@ -394,9 +505,12 @@
     }
 
     /* ----- A day with video: the players, or a video of the score ----- */
-    var hasScore = !!(entry.score && entry.score.youtube);
+    var scoreExists = !!(entry.score && entry.score.youtube);
+    var hasScore = scoreExists && !lost.score;
+    var hasPlayers = !lost.players;
     var mode = state.mode || (hasScore && wantsScore() ? "score" : "players");
     if (mode === "score" && !hasScore) mode = "players";
+    if (mode === "players" && !hasPlayers && hasScore) mode = "score";
     state.mode = mode;
     var theater = mode === "score";
 
@@ -406,16 +520,17 @@
       write(VIEW_KEY, m);
       render();
     }
+    /* A video that has been taken down: remember it and draw the day again.
+       The day then shows the other video for the piece, or a library piece. */
     function gone() {
-      var other = mode === "score" ? "players" : (hasScore ? "score" : null);
-      return el("div", { class: "gone" }, [
-        el("p", { text: "This recording can’t be played right now." }),
-        other ? button(other === "score" ? "Follow the score instead" : "Watch the players instead", other === "score" ? ICON.score : ICON.players, "onDark", function () { choose(other); })
-              : el("p", { class: "small", text: "Try again later, or pick another day from Earlier days." })
-      ]);
+      lost[mode] = true;
+      state.mode = null;
+      setTimeout(function () { if (state.view === "day") render(); }, 0);
+      return el("div", { class: "gone" }, [el("p", { text: "One moment…" })]);
     }
     var v = theater ? entry.score : entry;
     var box = videoBox({
+      kind: mode,
       title: entry.title + ", " + entry.composer + (theater ? ", with the score" : ""),
       video: { id: v.youtube, start: v.start, end: v.end },
       backup: theater ? entry.score.backup : entry.backup,
@@ -428,8 +543,9 @@
     lengthLine.textContent = theater ? (entry.score.length || "") : entry.length;
     if (data.adNote !== false) info.appendChild(el("p", { class: "meta ad", text: "YouTube may play an advertisement first. When “Skip” appears in the corner of the video, tap it to go straight to the music." }));
 
+    if (lost.players && theater) info.appendChild(el("p", { class: "meta ad", text: "The film of the players can’t be shown today, so this is the same music with the score on screen." }));
     var sw = null;
-    if (hasScore) {
+    if (hasScore && hasPlayers) {
       var pb = button("Watch the players", ICON.players, "seg" + (theater ? "" : " solid"), function () { choose("players"); });
       var sb = button("Follow the score", ICON.score, "seg" + (theater ? " solid" : ""), function () { choose("score"); });
       pb.setAttribute("aria-pressed", theater ? "false" : "true");
@@ -511,21 +627,33 @@
     });
     app.appendChild(ul);
   }
+  /* The days up to today, newest first, a screenful at a time */
+  function renderEarlier() {
+    var last = lastListed(), total = dayDiff(START, last) + 1;
+    var n = Math.min(state.rows, total), list = [];
+    for (var i = 0; i < n; i++) { var p = pieceFor(addDays(last, -i)); if (p) list.push(p); }
+    renderList("Earlier days", list, "Earlier pieces will be kept here, starting tomorrow.");
+    if (n < total) {
+      app.appendChild(el("div", { class: "more" }, [button("Show more days", ICON.down, "", function () {
+        var y = window.scrollY; state.rows += 30; render(); window.scrollTo(0, y);
+      })]));
+    }
+  }
 
   /* ---------- preview strip, for the person setting this up ---------- */
   function renderPreview() {
     if (!preview) { previewBar.hidden = true; return; }
     previewBar.hidden = false;
     previewBar.textContent = "";
-    var current = state.date ? byDate(state.date) : todaysEntry();
-    var idx = entries.indexOf(current);
+    var shown = state.date || todaysDate();
+    var idx = dayDiff(START, shown);
     var msg = (launched
       ? "Preview: every day is unlocked. She only sees days up to today."
-      : "Preview. She sees the first piece on " + fullDay(entries[0].date) + ". Until then, every day is unlocked here.")
-      + " Day " + (idx + 1) + " of " + entries.length + ".";
+      : "Preview. She sees the first piece on " + fullDay(START) + ". Until then, every day is unlocked here.")
+      + " Day " + (idx + 1) + ".";
     var steps = el("div", { class: "steps" }, [
-      el("button", { type: "button", text: "Previous day", onclick: function () { if (idx > 0) show("day", entries[idx - 1].date); } }),
-      el("button", { type: "button", text: "Next day", onclick: function () { if (idx < entries.length - 1) show("day", entries[idx + 1].date); } })
+      el("button", { type: "button", text: "Previous day", onclick: function () { if (idx > 0) show("day", addDays(shown, -1)); } }),
+      el("button", { type: "button", text: "Next day", onclick: function () { if (idx < 1200) show("day", addDays(shown, 1)); } })
     ]);
     previewBar.appendChild(el("div", { class: "in" }, [el("span", { text: msg }), steps]));
   }
@@ -535,10 +663,11 @@
     playing = false;
     app.textContent = "";
     if (state.view === "earlier") {
-      var past = available().slice().reverse();
-      renderList("Earlier days", past, "Earlier pieces will be kept here, starting tomorrow.");
+      renderEarlier();
     } else if (state.view === "favorites") {
-      var mine = available().filter(function (e) { return isFav(e.date); }).reverse();
+      var until = lastListed();
+      var mine = favs.filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= START && d <= until; })
+        .sort().reverse().map(pieceFor).filter(Boolean);
       renderList("Your favorites", mine, "Nothing here yet. Tap “I loved this” under any piece and it will be kept here.");
     } else {
       renderDay();
@@ -582,7 +711,7 @@
       if (!returning && !idle) return;
       if (freshCopy()) return;
       today = now;
-      launched = entries.length > 0 && today >= entries[0].date;
+      launched = today >= START;
       preview = params.has("preview") || !launched;
       favs = loadFavs();
       show("day");
