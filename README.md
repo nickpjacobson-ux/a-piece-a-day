@@ -8,7 +8,7 @@ Nothing has to be added or looked after. Every day from December 25, 2026 has a 
 
 1. **Dated days** (`entries` in `entries.js`): Christmas week and January 6. Each comes back on the same date every year.
 2. **Concerts** (`concerts` in `entries.js`): filmed performances from YouTube. One is shown each Sunday, in order, and when the list ends it starts again.
-3. **The library** (`library.js`): Bach recordings that live on this site, each with its score. One is shown on every other day, in order, and when the list ends it starts again. These days have no advertisements and cannot be taken down.
+3. **The library** (`library.js`): recordings that live on this site. One is shown on every other day, in order, and when the list ends it starts again. These days have no advertisements and cannot be taken down. Bach days pair a prelude with its fugue, or take a few Goldberg variations together, with the score underneath. In between come other composers (Mozart, Haydn, Mendelssohn, Brahms, Borodin and more), each introduced through something she has already heard.
 
 Other things worth knowing:
 
@@ -35,7 +35,7 @@ None of this is needed. The fields are described at the top of `entries.js` and 
 - **Another concert:** add an entry to `concerts`. It joins the Sunday rotation.
 - **Another dated day:** add an entry with a `date` to `entries`.
 - **A letter on a date every year** (a birthday): add `{ on: "MM-DD", heading, text, sign }` to `notes`.
-- **Another library piece:** put `audio/<id>.mp3` and `scores/<id>-1.png`, `-2.png`… in place and add the piece to `library.js`. Use only public-domain or CC0 recordings and editions. The ones here are Kimiko Ishizaka's Open Well-Tempered Clavier and Open Goldberg Variations, from the Internet Archive.
+- **Another library piece:** put `audio/<id>.mp3` in place (and score pages in `scores/` if there are any) and add the piece to `library.js`, wherever in the order it belongs. Use only public-domain or CC0 recordings and editions. The Bach here is Kimiko Ishizaka's Open Well-Tempered Clavier and Open Goldberg Variations; the rest is from the Musopen Collection. Both are on the Internet Archive, and about 85 more Musopen movements are there unused.
 
 There is nothing to bump after a change. The page asks for a fresh copy of each file once a day.
 

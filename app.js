@@ -123,15 +123,16 @@
   var library = (LIB.items || []).map(function (it) {
     var set = (LIB.sets || {})[it.set] || {};
     placeInSet[it.set] = (placeInSet[it.set] || 0) + 1;
-    var n = (it.pages || []).length;
+    var pages = it.pages || [], sec = 0;
+    var parts = (it.parts || []).map(function (p) { sec += p.sec || 0; return { src: "audio/" + p.id + ".mp3", sec: p.sec || 0, name: p.name || "" }; });
     return {
-      kicker: (set.name || "From the library") + ": " + placeInSet[it.set] + " of " + (set.count || "") ,
-      title: it.title, composer: set.composer || "", headline: it.headline, intro: it.intro || "", story: it.story, listenFor: it.listenFor,
-      audio: { src: "audio/" + it.id + ".mp3", performers: set.performers || "", length: lengthWords(it.sec) },
-      pages: (it.pages || []).map(function (p, k) {
-        return { src: "scores/" + it.id + "-" + (k + 1) + ".png", w: p[0], h: p[1], alt: "Page " + (k + 1) + " of " + n + " of the score." };
+      kicker: it.kicker || ((set.name || "From the library") + ": " + placeInSet[it.set] + " of " + (set.count || "")),
+      title: it.title, composer: it.composer || set.composer || "", headline: it.headline, intro: it.intro || "", story: it.story, listenFor: it.listenFor,
+      audio: { parts: parts, performers: it.performers || set.performers || "", length: lengthWords(sec) },
+      pages: pages.map(function (p, k) {
+        return { src: "scores/" + p[0] + ".png", w: p[1], h: p[2], alt: "Page " + (k + 1) + " of " + pages.length + " of the score." };
       }),
-      pagesCaption: set.caption || "", sources: set.sources || []
+      pagesCaption: pages.length ? (set.caption || "") : "", sources: (it.sources || []).concat(set.sources || [])
     };
   });
 
@@ -301,25 +302,67 @@
   }
 
   /* ---------- our own audio, for days with no video ---------- */
-  function makeAudio(src) {
+  /* One recording, or several played one after another as a single piece
+     (a prelude and its fugue). parts: [{ src, sec, name }] */
+  function makeAudio(parts) {
     var audio = new Audio();
     audio.preload = "metadata";
-    audio.src = src;
-    var listeners = [];
+    var many = parts.length > 1;
+    var at = 0, finished = false, moving = false, starts = [], total = 0;
+    parts.forEach(function (p) { starts.push(total); total += (p.sec || 0); });
+    audio.src = parts[0].src;
+    var listeners = [], enders = [];
     function tell() { listeners.forEach(function (f) { f(); }); }
+    function go() { var p = audio.play(); if (p && p.catch) p.catch(function () { moving = false; playing = false; tell(); }); }
+    /* move to another part, at a place in it, and carry on playing if we were */
+    function load(k, t, play) {
+      at = k; finished = false;
+      audio.src = parts[k].src;
+      if (t > 0) {
+        var once = function () { audio.removeEventListener("loadedmetadata", once); try { audio.currentTime = t; } catch (e) {} };
+        audio.addEventListener("loadedmetadata", once);
+      }
+      if (play) { moving = true; go(); } else { moving = false; audio.load(); }
+    }
     ["play", "pause", "ended", "timeupdate", "loadedmetadata", "durationchange", "waiting", "playing", "error"].forEach(function (ev) {
       audio.addEventListener(ev, function () {
-        if (ev === "play" || ev === "playing") playing = true;
+        if (ev === "ended" && at < parts.length - 1) { load(at + 1, 0, true); tell(); return; }   /* straight on to the next part */
+        if (ev === "play" || ev === "playing") { playing = true; finished = false; }
+        if (ev === "playing" || ev === "error") moving = false;
+        if (ev === "pause" && moving) return;                     /* the gap between two parts is not a pause */
         if (ev === "pause" || ev === "ended" || ev === "error") playing = false;
+        if (ev === "ended") { finished = true; enders.forEach(function (f) { f(); }); }
         tell();
       });
     });
+    /* What the buttons and the slider read: the parts added together as one piece */
+    var view = {
+      get duration() { return many ? total : audio.duration; },
+      get currentTime() { return many ? starts[at] + (audio.currentTime || 0) : audio.currentTime; },
+      set currentTime(t) {
+        if (!many) { audio.currentTime = t; return; }
+        var k = parts.length - 1;
+        for (var i = 0; i < parts.length; i++) if (t < starts[i] + parts[i].sec) { k = i; break; }
+        var inside = Math.max(0, t - starts[k]);
+        if (k === at) { try { audio.currentTime = inside; } catch (e) {} }
+        else load(k, inside, !audio.paused || moving);
+        tell();
+      },
+      get paused() { return audio.paused && !moving; },
+      get ended() { return finished; },
+      get error() { return audio.error; }
+    };
     return {
-      audio: audio,
+      audio: view,
       onChange: function (f) { listeners.push(f); },
-      toggle: function () { if (audio.paused) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); } else audio.pause(); },
-      restart: function () { audio.currentTime = 0; var p = audio.play(); if (p && p.catch) p.catch(function () {}); },
-      stop: function () { audio.pause(); playing = false; }
+      onEnded: function (f) { enders.push(f); },
+      partName: function () { return many ? (parts[at].name || "") : ""; },
+      toggle: function () {
+        if (finished && many) { load(0, 0, true); return; }
+        if (audio.paused) go(); else audio.pause();
+      },
+      restart: function () { if (many && at !== 0) load(0, 0, true); else { audio.currentTime = 0; go(); } },
+      stop: function () { moving = false; audio.pause(); playing = false; }
     };
   }
   /* A play button, a clock and a slider. Two of these can drive the same audio. */
@@ -334,6 +377,7 @@
       var d = a.audio.duration;
       if (isFinite(d) && d > 0) time.textContent = clock(d * seek.value / 1000) + " of " + clock(d);
     });
+    function label() { var n = a.partName && a.partName(); return n ? n + ": " : ""; }
     seek.addEventListener("change", function () {
       var d = a.audio.duration;
       if (isFinite(d) && d > 0) a.audio.currentTime = d * seek.value / 1000;
@@ -349,7 +393,7 @@
       if (!dragging) {
         if (isFinite(d) && d > 0) {
           seek.value = Math.round(1000 * au.currentTime / d);
-          time.textContent = clock(au.currentTime) + " of " + clock(d);
+          time.textContent = label() + clock(au.currentTime) + " of " + clock(d);
         } else {
           time.textContent = on ? "Starting…" : "Press play";
         }
@@ -470,10 +514,11 @@
     function placeLetter(first) { if (letter && first) app.appendChild(letter); }
 
     /* ----- A day with our own recording and the score on the page ----- */
-    if (entry.audio && okFile("audio", entry.audio.src)) {
-      var a = makeAudio(entry.audio.src);
+    var tracks = !entry.audio ? [] : (entry.audio.parts || [{ src: entry.audio.src, sec: 0, name: "" }]).filter(function (p) { return p && okFile("audio", p.src); });
+    if (tracks.length) {
+      var a = makeAudio(tracks);
       stopCurrent = a.stop;
-      a.audio.addEventListener("ended", nudgeFav);
+      a.onEnded(nudgeFav);
       performersLine.textContent = entry.audio.performers || "";
       lengthLine.textContent = entry.audio.length || "";
       var pages = (entry.pages || []).filter(function (p) { return okFile("scores", p.src); });
