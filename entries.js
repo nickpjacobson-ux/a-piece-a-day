@@ -75,7 +75,7 @@ window.PIECES = {
         lead: true,
         heading: "Merry Christmas, Grandma",
         from: "Nick",
-        text: "Every morning there will be a new piece of music here, with the story behind it. I chose them with you in mind: plenty of Bach, oboes, bassoons and harps, and some that connect to your own life.",
+        text: "I made this for you. Every morning there is a piece of music waiting here, with the story behind it, and often the score to follow along.\nYou will hear plenty of Bach, and oboes, bassoons and harps. You will also meet some composers you may not know yet, each one introduced through something you already love.\nIf a piece stays with you, tap the heart and it will be kept for you.",
         sign: "Love, Nick"
       },
       sources: [
