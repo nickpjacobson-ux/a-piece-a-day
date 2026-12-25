@@ -75,7 +75,7 @@ window.PIECES = {
         lead: true,
         heading: "Merry Christmas, Grandma",
         from: "Nick",
-        text: "I made this for you. Every morning there is a piece of music waiting here, with the story behind it, and often the score to follow along.\nYou will hear plenty of Bach, and oboes, bassoons and harps. You will also meet some composers you may not know yet, each one introduced through something you already love.\nIf a piece stays with you, tap the heart and it will be kept for you.",
+        text: "I made this for you. Every morning there’s a new piece of music waiting here, with the story behind it and, usually, the score to follow along.\nMost days you’ll find Bach, and on Sundays there’s a concert to watch. You’ll hear lots of oboes, bassoons, harps, and a few pieces that go back to places and times in your own life.\nIf you love one, tap the heart and it will be kept for you, so you can return to it.",
         sign: "Love, Nick"
       },
       sources: [
